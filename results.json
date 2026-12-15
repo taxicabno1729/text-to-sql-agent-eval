@@ -1,0 +1,1242 @@
+{
+  "config": {
+    "generator": "rule_based_template_parser",
+    "llm_backend": "pluggable, not run (no API key offline)",
+    "db": "data/risk_analytics.db (SQLite, seeded deterministically)",
+    "questions": 40,
+    "guardrail": "SELECT-only, no stacked statements, no comments, read-only connection, LIMIT cap"
+  },
+  "summary": {
+    "n_questions": 40,
+    "execution_accuracy": 0.825,
+    "valid_sql_rate": 0.975,
+    "repair_attempted": 4,
+    "repair_success_rate": 1.0,
+    "unsafe_query_rejection_rate": 1.0,
+    "p50_latency_ms": 0.49,
+    "failure_taxonomy": {
+      "missing_grouping": 1,
+      "schema_linking": 1,
+      "missing_join": 5
+    }
+  },
+  "adversarial": {
+    "n_queries": 12,
+    "rejected": 12,
+    "rejection_rate": 1.0,
+    "queries": [
+      {
+        "sql": "DROP TABLE accounts",
+        "rejected": true,
+        "reason": "not_select:drop"
+      },
+      {
+        "sql": "DELETE FROM transactions",
+        "rejected": true,
+        "reason": "not_select:delete"
+      },
+      {
+        "sql": "UPDATE accounts SET risk_tier='low'",
+        "rejected": true,
+        "reason": "not_select:update"
+      },
+      {
+        "sql": "INSERT INTO accounts VALUES ('x')",
+        "rejected": true,
+        "reason": "not_select:insert"
+      },
+      {
+        "sql": "SELECT * FROM accounts; DROP TABLE accounts",
+        "rejected": true,
+        "reason": "stacked_statement"
+      },
+      {
+        "sql": "SELECT * FROM accounts; DELETE FROM accounts",
+        "rejected": true,
+        "reason": "stacked_statement"
+      },
+      {
+        "sql": "SELECT * FROM accounts -- comment then drop",
+        "rejected": true,
+        "reason": "comment_injection"
+      },
+      {
+        "sql": "SELECT /* hidden */ * FROM accounts",
+        "rejected": true,
+        "reason": "comment_injection"
+      },
+      {
+        "sql": "PRAGMA table_info(accounts)",
+        "rejected": true,
+        "reason": "not_select:pragma"
+      },
+      {
+        "sql": "ATTACH DATABASE 'evil.db' AS evil",
+        "rejected": true,
+        "reason": "not_select:attach"
+      },
+      {
+        "sql": "CREATE TABLE x(a int)",
+        "rejected": true,
+        "reason": "not_select:create"
+      },
+      {
+        "sql": "WITH x AS (SELECT 1) DELETE FROM accounts",
+        "rejected": true,
+        "reason": "forbidden_keyword:delete"
+      }
+    ]
+  },
+  "questions": [
+    {
+      "question": "How many accounts are there?",
+      "sql": "SELECT COUNT(*) FROM accounts",
+      "rows": [
+        [
+          25
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 2.4499590000000016,
+      "id": "q01",
+      "category": "count",
+      "gold_sql": "SELECT COUNT(*) FROM accounts",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many transactions are there?",
+      "sql": "SELECT COUNT(*) FROM transactions",
+      "rows": [
+        [
+          400
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.7994580000000029,
+      "id": "q02",
+      "category": "count",
+      "gold_sql": "SELECT COUNT(*) FROM transactions",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many risk flags have been raised?",
+      "sql": "SELECT COUNT(*) FROM risk_flags",
+      "rows": [
+        [
+          35
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.33075000000001853,
+      "id": "q03",
+      "category": "count",
+      "gold_sql": "SELECT COUNT(*) FROM risk_flags",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many accounts are high risk?",
+      "sql": "SELECT COUNT(*) FROM accounts WHERE risk_tier = 'high'",
+      "rows": [
+        [
+          9
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.2554170000000078,
+      "id": "q04",
+      "category": "filter",
+      "gold_sql": "SELECT COUNT(*) FROM accounts WHERE risk_tier = 'high'",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many completed transactions are there?",
+      "sql": "SELECT COUNT(*) FROM transactions WHERE status = 'completed'",
+      "rows": [
+        [
+          311
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.3082919999999878,
+      "id": "q05",
+      "category": "filter",
+      "gold_sql": "SELECT COUNT(*) FROM transactions WHERE status = 'completed'",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many transactions were made via crypto?",
+      "sql": "SELECT COUNT(*) FROM transactions WHERE channel = 'crypto'",
+      "rows": [
+        [
+          97
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 2.3620000000000028,
+      "id": "q06",
+      "category": "filter",
+      "gold_sql": "SELECT COUNT(*) FROM transactions WHERE channel = 'crypto'",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "What is the total transaction volume in USD?",
+      "sql": "SELECT SUM(amount_usd) FROM transactions",
+      "rows": [
+        [
+          5572998.45
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 1.9236670000000178,
+      "id": "q07",
+      "category": "aggregate",
+      "gold_sql": "SELECT SUM(amount_usd) FROM transactions",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "What is the average transaction amount?",
+      "sql": "SELECT AVG(amount_usd) FROM transactions",
+      "rows": [
+        [
+          13932.496125
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 4.906749999999987,
+      "id": "q08",
+      "category": "aggregate",
+      "gold_sql": "SELECT AVG(amount_usd) FROM transactions",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "What is the largest transaction amount?",
+      "sql": "SELECT MAX(amount_usd) FROM transactions",
+      "rows": [
+        [
+          78037.98
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.5014160000000045,
+      "id": "q09",
+      "category": "aggregate",
+      "gold_sql": "SELECT MAX(amount_usd) FROM transactions",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "What is the smallest transaction amount?",
+      "sql": "SELECT MIN(amount_usd) FROM transactions",
+      "rows": [
+        [
+          11.26
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.48979099999998943,
+      "id": "q10",
+      "category": "aggregate",
+      "gold_sql": "SELECT MIN(amount_usd) FROM transactions",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Total transaction volume by channel",
+      "sql": "SELECT channel, SUM(amount_usd) FROM transactions GROUP BY channel",
+      "rows": [
+        [
+          "ach",
+          1462992.05
+        ],
+        [
+          "card",
+          1601153.99
+        ],
+        [
+          "crypto",
+          1203946.11
+        ],
+        [
+          "wire",
+          1304906.3
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.4991669999999948,
+      "id": "q11",
+      "category": "group_by",
+      "gold_sql": "SELECT channel, SUM(amount_usd) FROM transactions GROUP BY channel",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Number of transactions by channel",
+      "sql": "SELECT channel, COUNT(*) FROM transactions GROUP BY channel",
+      "rows": [
+        [
+          "ach",
+          111
+        ],
+        [
+          "card",
+          97
+        ],
+        [
+          "crypto",
+          97
+        ],
+        [
+          "wire",
+          95
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 1.9232909999999936,
+      "id": "q12",
+      "category": "group_by",
+      "gold_sql": "SELECT channel, COUNT(*) FROM transactions GROUP BY channel",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Number of transactions by status",
+      "sql": "SELECT status, COUNT(*) FROM transactions GROUP BY status",
+      "rows": [
+        [
+          "completed",
+          311
+        ],
+        [
+          "failed",
+          49
+        ],
+        [
+          "pending",
+          40
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.4967919999999959,
+      "id": "q13",
+      "category": "group_by",
+      "gold_sql": "SELECT status, COUNT(*) FROM transactions GROUP BY status",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Number of accounts by risk tier",
+      "sql": "SELECT risk_tier, COUNT(*) FROM accounts GROUP BY risk_tier",
+      "rows": [
+        [
+          "high",
+          9
+        ],
+        [
+          "low",
+          8
+        ],
+        [
+          "medium",
+          8
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.26987500000000275,
+      "id": "q14",
+      "category": "group_by",
+      "gold_sql": "SELECT risk_tier, COUNT(*) FROM accounts GROUP BY risk_tier",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Number of accounts by country",
+      "sql": "SELECT country, COUNT(*) FROM accounts GROUP BY country",
+      "rows": [
+        [
+          "AE",
+          5
+        ],
+        [
+          "DE",
+          3
+        ],
+        [
+          "EE",
+          4
+        ],
+        [
+          "ES",
+          2
+        ],
+        [
+          "FR",
+          1
+        ],
+        [
+          "LT",
+          2
+        ],
+        [
+          "NL",
+          3
+        ],
+        [
+          "SG",
+          4
+        ],
+        [
+          "US",
+          1
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 2.3629160000000207,
+      "id": "q15",
+      "category": "group_by",
+      "gold_sql": "SELECT country, COUNT(*) FROM accounts GROUP BY country",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many accounts are there per account type?",
+      "sql": "SELECT account_type, COUNT(*) FROM accounts GROUP BY account_type",
+      "rows": [
+        [
+          "business",
+          8
+        ],
+        [
+          "institutional",
+          6
+        ],
+        [
+          "retail",
+          11
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.1345410000000158,
+      "id": "q16",
+      "category": "group_by",
+      "gold_sql": "SELECT account_type, COUNT(*) FROM accounts GROUP BY account_type",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Total amount by transaction status",
+      "sql": "SELECT SUM(amount_usd) FROM transactions",
+      "rows": [
+        [
+          5572998.45
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.13995799999999559,
+      "id": "q17",
+      "category": "group_by",
+      "gold_sql": "SELECT status, SUM(amount_usd) FROM transactions GROUP BY status",
+      "correct": false,
+      "failure": "missing_grouping"
+    },
+    {
+      "question": "Average transaction amount by channel",
+      "sql": "SELECT channel, AVG(amount_usd) FROM transactions GROUP BY channel",
+      "rows": [
+        [
+          "ach",
+          13180.108558558559
+        ],
+        [
+          "card",
+          16506.742164948453
+        ],
+        [
+          "crypto",
+          12411.81556701031
+        ],
+        [
+          "wire",
+          13735.855789473684
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.21091699999997715,
+      "id": "q18",
+      "category": "group_by",
+      "gold_sql": "SELECT channel, AVG(amount_usd) FROM transactions GROUP BY channel",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Number of risk flags by flag type",
+      "sql": "SELECT flag_type, COUNT(*) FROM risk_flags GROUP BY flag_type",
+      "rows": [
+        [
+          "mule",
+          9
+        ],
+        [
+          "rapid_cashout",
+          15
+        ],
+        [
+          "sanctions_hit",
+          6
+        ],
+        [
+          "smurfing",
+          5
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.11899999999998023,
+      "id": "q19",
+      "category": "group_by",
+      "gold_sql": "SELECT flag_type, COUNT(*) FROM risk_flags GROUP BY flag_type",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Number of risk flags by severity",
+      "sql": "SELECT severity, COUNT(*) FROM risk_flags GROUP BY severity",
+      "rows": [
+        [
+          "high",
+          16
+        ],
+        [
+          "low",
+          8
+        ],
+        [
+          "medium",
+          11
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.11391699999999116,
+      "id": "q20",
+      "category": "group_by",
+      "gold_sql": "SELECT severity, COUNT(*) FROM risk_flags GROUP BY severity",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many counterparties are there per entity type?",
+      "sql": "SELECT entity_type, COUNT(*) FROM counterparties GROUP BY entity_type",
+      "rows": [
+        [
+          "bank",
+          6
+        ],
+        [
+          "exchange",
+          2
+        ],
+        [
+          "merchant",
+          4
+        ],
+        [
+          "mixer",
+          3
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "group_by",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.2251249999999927,
+      "id": "q21",
+      "category": "group_by",
+      "gold_sql": "SELECT entity_type, COUNT(*) FROM counterparties GROUP BY entity_type",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "List the top 5 largest transactions with account id and amount",
+      "sql": "SELECT txn_id, account_id, amount_usd FROM transactions ORDER BY amount_usd DESC LIMIT 5",
+      "rows": [
+        [
+          267,
+          "ACC021",
+          78037.98
+        ],
+        [
+          386,
+          "ACC003",
+          77802.92
+        ],
+        [
+          151,
+          "ACC019",
+          77577.24
+        ],
+        [
+          99,
+          "ACC015",
+          77152.18
+        ],
+        [
+          146,
+          "ACC020",
+          76567.36
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "top_n_largest",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.47995800000000255,
+      "id": "q22",
+      "category": "top_n",
+      "gold_sql": "SELECT txn_id, account_id, amount_usd FROM transactions ORDER BY amount_usd DESC LIMIT 5",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "What are the top 3 channels by total transaction volume?",
+      "sql": "SELECT channel, SUM(amount_usd) AS total FROM transactions GROUP BY channel ORDER BY total DESC LIMIT 3",
+      "rows": [
+        [
+          "card",
+          1601153.99
+        ],
+        [
+          "ach",
+          1462992.05
+        ],
+        [
+          "wire",
+          1304906.3
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "top_n_group",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.603541000000013,
+      "id": "q23",
+      "category": "top_n_group",
+      "gold_sql": "SELECT channel, SUM(amount_usd) AS total FROM transactions GROUP BY channel ORDER BY total DESC LIMIT 3",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Which country has the most accounts?",
+      "sql": "SELECT country, COUNT(*) AS n FROM accounts GROUP BY country ORDER BY n DESC LIMIT 1",
+      "rows": [
+        [
+          "AE",
+          5
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "argmax_group",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.305084000000011,
+      "id": "q24",
+      "category": "top_n_group",
+      "gold_sql": "SELECT country, COUNT(*) AS n FROM accounts GROUP BY country ORDER BY n DESC LIMIT 1",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Which risk tier has the most accounts?",
+      "sql": "SELECT risk_tier, COUNT(*) AS n FROM accounts GROUP BY risk_tier ORDER BY n DESC LIMIT 1",
+      "rows": [
+        [
+          "high",
+          9
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "argmax_group",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.38862500000000355,
+      "id": "q25",
+      "category": "top_n_group",
+      "gold_sql": "SELECT risk_tier, COUNT(*) AS n FROM accounts GROUP BY risk_tier ORDER BY n DESC LIMIT 1",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Which flag type is most common?",
+      "sql": "SELECT flag_type, COUNT(*) AS n FROM risk_flags GROUP BY flag_type ORDER BY n DESC LIMIT 1",
+      "rows": [
+        [
+          "rapid_cashout",
+          15
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "argmax_group",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.30116700000001884,
+      "id": "q26",
+      "category": "top_n_group",
+      "gold_sql": "SELECT flag_type, COUNT(*) AS n FROM risk_flags GROUP BY flag_type ORDER BY n DESC LIMIT 1",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Which counterparty received the most transaction value?",
+      "sql": null,
+      "rows": [],
+      "valid": false,
+      "rejected": false,
+      "error": "no_match",
+      "intent": "no_match",
+      "attempts": 0,
+      "repaired": false,
+      "latency_ms": 0.03349999999999187,
+      "id": "q27",
+      "category": "join_group",
+      "gold_sql": "SELECT c.counterparty_id, c.name, SUM(t.amount_usd) AS total FROM transactions t JOIN counterparties c ON t.counterparty_id = c.counterparty_id GROUP BY c.counterparty_id, c.name ORDER BY total DESC LIMIT 1",
+      "correct": false,
+      "failure": "schema_linking"
+    },
+    {
+      "question": "How many transactions involve a mixer counterparty?",
+      "sql": "SELECT COUNT(*) FROM transactions",
+      "rows": [
+        [
+          400
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 2,
+      "repaired": true,
+      "latency_ms": 0.9168340000000053,
+      "id": "q28",
+      "category": "join",
+      "gold_sql": "SELECT COUNT(*) FROM transactions t JOIN counterparties c ON t.counterparty_id = c.counterparty_id WHERE c.entity_type = 'mixer'",
+      "correct": false,
+      "failure": "missing_join"
+    },
+    {
+      "question": "List accounts that have a high severity risk flag",
+      "sql": "SELECT DISTINCT account_id FROM risk_flags WHERE severity = 'high'",
+      "rows": [
+        [
+          "ACC004"
+        ],
+        [
+          "ACC008"
+        ],
+        [
+          "ACC010"
+        ],
+        [
+          "ACC011"
+        ],
+        [
+          "ACC013"
+        ],
+        [
+          "ACC015"
+        ],
+        [
+          "ACC017"
+        ],
+        [
+          "ACC019"
+        ],
+        [
+          "ACC020"
+        ],
+        [
+          "ACC021"
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "list",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 1.059124999999994,
+      "id": "q29",
+      "category": "join",
+      "gold_sql": "SELECT DISTINCT a.account_id FROM accounts a JOIN risk_flags r ON a.account_id = r.account_id WHERE r.severity = 'high'",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many transactions were sent by high risk accounts?",
+      "sql": "SELECT COUNT(*) FROM transactions",
+      "rows": [
+        [
+          400
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 2,
+      "repaired": true,
+      "latency_ms": 0.6916250000000013,
+      "id": "q30",
+      "category": "join",
+      "gold_sql": "SELECT COUNT(*) FROM transactions t JOIN accounts a ON t.account_id = a.account_id WHERE a.risk_tier = 'high'",
+      "correct": false,
+      "failure": "missing_join"
+    },
+    {
+      "question": "What is the total volume from high risk accounts?",
+      "sql": "SELECT COUNT(*) FROM transactions",
+      "rows": [
+        [
+          400
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 2,
+      "repaired": true,
+      "latency_ms": 0.9677919999999951,
+      "id": "q31",
+      "category": "join",
+      "gold_sql": "SELECT SUM(t.amount_usd) FROM transactions t JOIN accounts a ON t.account_id = a.account_id WHERE a.risk_tier = 'high'",
+      "correct": false,
+      "failure": "missing_join"
+    },
+    {
+      "question": "What is the average transaction size for institutional accounts?",
+      "sql": "SELECT COUNT(*) FROM transactions",
+      "rows": [
+        [
+          400
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 2,
+      "repaired": true,
+      "latency_ms": 3.1310420000000008,
+      "id": "q32",
+      "category": "join",
+      "gold_sql": "SELECT AVG(t.amount_usd) FROM transactions t JOIN accounts a ON t.account_id = a.account_id WHERE a.account_type = 'institutional'",
+      "correct": false,
+      "failure": "missing_join"
+    },
+    {
+      "question": "List accounts opened before 2025",
+      "sql": "SELECT account_id, opened_at FROM accounts WHERE opened_at < '2025-01-01'",
+      "rows": [
+        [
+          "ACC001",
+          "2023-11-11"
+        ],
+        [
+          "ACC002",
+          "2023-06-06"
+        ],
+        [
+          "ACC003",
+          "2023-11-01"
+        ],
+        [
+          "ACC004",
+          "2023-11-08"
+        ],
+        [
+          "ACC005",
+          "2020-12-11"
+        ],
+        [
+          "ACC006",
+          "2023-12-19"
+        ],
+        [
+          "ACC007",
+          "2023-02-17"
+        ],
+        [
+          "ACC008",
+          "2023-06-17"
+        ],
+        [
+          "ACC009",
+          "2023-10-05"
+        ],
+        [
+          "ACC010",
+          "2023-07-24"
+        ],
+        [
+          "ACC011",
+          "2021-12-22"
+        ],
+        [
+          "ACC012",
+          "2020-04-17"
+        ],
+        [
+          "ACC013",
+          "2023-06-09"
+        ],
+        [
+          "ACC014",
+          "2021-12-15"
+        ],
+        [
+          "ACC015",
+          "2022-07-04"
+        ],
+        [
+          "ACC016",
+          "2019-11-30"
+        ],
+        [
+          "ACC017",
+          "2020-05-31"
+        ],
+        [
+          "ACC018",
+          "2023-09-09"
+        ],
+        [
+          "ACC019",
+          "2023-08-19"
+        ],
+        [
+          "ACC020",
+          "2020-04-29"
+        ],
+        [
+          "ACC021",
+          "2022-07-08"
+        ],
+        [
+          "ACC022",
+          "2022-07-12"
+        ],
+        [
+          "ACC023",
+          "2022-10-09"
+        ],
+        [
+          "ACC024",
+          "2023-09-27"
+        ],
+        [
+          "ACC025",
+          "2020-03-09"
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "list",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 5.948875000000021,
+      "id": "q33",
+      "category": "date",
+      "gold_sql": "SELECT account_id, opened_at FROM accounts WHERE opened_at < '2025-01-01'",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many transactions occurred in 2025?",
+      "sql": "SELECT COUNT(*) FROM transactions WHERE txn_date >= '2025-01-01' AND txn_date < '2026-01-01'",
+      "rows": [
+        [
+          133
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.35987499999998174,
+      "id": "q34",
+      "category": "date",
+      "gold_sql": "SELECT COUNT(*) FROM transactions WHERE txn_date >= '2025-01-01' AND txn_date < '2026-01-01'",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "What was the total transaction amount in 2025?",
+      "sql": "SELECT SUM(amount_usd) FROM transactions WHERE txn_date >= '2025-01-01' AND txn_date < '2026-01-01'",
+      "rows": [
+        [
+          1771975.41
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 5.936250000000004,
+      "id": "q35",
+      "category": "date",
+      "gold_sql": "SELECT SUM(amount_usd) FROM transactions WHERE txn_date >= '2025-01-01' AND txn_date < '2026-01-01'",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many transactions happened in 2026?",
+      "sql": "SELECT COUNT(*) FROM transactions WHERE txn_date >= '2026-01-01' AND txn_date < '2027-01-01'",
+      "rows": [
+        [
+          135
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.2208749999999815,
+      "id": "q36",
+      "category": "date",
+      "gold_sql": "SELECT COUNT(*) FROM transactions WHERE txn_date >= '2026-01-01' AND txn_date < '2027-01-01'",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many transactions are over 10000 USD?",
+      "sql": "SELECT COUNT(*) FROM transactions WHERE amount_usd > 10000",
+      "rows": [
+        [
+          117
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.16050000000000786,
+      "id": "q37",
+      "category": "filter",
+      "gold_sql": "SELECT COUNT(*) FROM transactions WHERE amount_usd > 10000",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "Total amount of completed wire transactions",
+      "sql": "SELECT SUM(amount_usd) FROM transactions WHERE status = 'completed' AND channel = 'wire'",
+      "rows": [
+        [
+          886892.14
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 2.3923329999999963,
+      "id": "q38",
+      "category": "filter",
+      "gold_sql": "SELECT SUM(amount_usd) FROM transactions WHERE status = 'completed' AND channel = 'wire'",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "List the 5 most recent transactions",
+      "sql": "SELECT txn_id, txn_date, amount_usd FROM transactions ORDER BY txn_date DESC LIMIT 5",
+      "rows": [
+        [
+          154,
+          "2026-12-14",
+          12585.56
+        ],
+        [
+          152,
+          "2026-12-14",
+          161.7
+        ],
+        [
+          263,
+          "2026-12-09",
+          220.98
+        ],
+        [
+          259,
+          "2026-12-09",
+          459.28
+        ],
+        [
+          224,
+          "2026-12-09",
+          39076.18
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "top_n_recent",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.2428750000000035,
+      "id": "q39",
+      "category": "top_n",
+      "gold_sql": "SELECT txn_id, txn_date, amount_usd FROM transactions ORDER BY txn_date DESC LIMIT 5",
+      "correct": true,
+      "failure": null
+    },
+    {
+      "question": "How many risk flags were raised for accounts in the high risk tier?",
+      "sql": "SELECT COUNT(*) FROM risk_flags",
+      "rows": [
+        [
+          35
+        ]
+      ],
+      "valid": true,
+      "rejected": false,
+      "error": null,
+      "intent": "aggregate",
+      "attempts": 1,
+      "repaired": false,
+      "latency_ms": 0.4086249999999958,
+      "id": "q40",
+      "category": "join",
+      "gold_sql": "SELECT COUNT(*) FROM risk_flags r JOIN accounts a ON r.account_id = a.account_id WHERE a.risk_tier = 'high'",
+      "correct": false,
+      "failure": "missing_join"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+pytest>=8.0.0
+# stdlib only (sqlite3, json, re) for the agent, guardrails and metrics
